@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LuX, LuMinus, LuPlus, LuShoppingBag, LuRefreshCw, LuChevronLeft } from "react-icons/lu";
 import { useCart } from "@/context/CartContext";
+import { SHIPPING_CHARGE } from "@/lib/order-charges";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Utility: calculate cart totals
@@ -27,7 +28,7 @@ function calculateCartTotals(cartItems = []) {
     return sum + price * qty;
   }, 0);
 
-  const shipping = 0;  // Free — update logic as needed
+  const shipping = SHIPPING_CHARGE;
   const total = subtotal + shipping;
 
   return { subtotal, shipping, total };
@@ -264,9 +265,7 @@ export default function CartPage() {
                 <div className="space-y-3 text-sm">
                   <div className="flex items-center justify-between text-gray-500">
                     <span>Shipping</span>
-                    <span className={shipping === 0 ? "text-green-600 font-medium" : "text-gray-700"}>
-                      {shipping === 0 ? "Free" : formatMoney(shipping)}
-                    </span>
+                    <span className="text-gray-700">{formatMoney(shipping)}</span>
                   </div>
                   <p className="text-[11px] text-gray-400 mt-0.5!">3–5 Business Days</p>
 

@@ -8,6 +8,7 @@ import {
 import { wcApi } from "@/server/woocommerce";
 import { upsertCustomer } from "@/server/woocommerce-customer";
 import { phonePeClient } from "@/server/phonepe-class";
+import { COD_CHARGE, SHIPPING_CHARGE } from "@/lib/order-charges";
 
 const baseUrl = process.env.WOO_API_URL;
 
@@ -89,6 +90,45 @@ const fetchProductPricing = async (item) => {
   };
 };
 
+const getNonTaxableFlatRateInstance = async () => {
+  const { data: zones = [] } = await wcApi.get(`${baseUrl}/shipping/zones`);
+  const zoneIds = [
+    ...new Set([
+      0,
+      ...zones
+        .map((zone) => Number(zone.id))
+        .filter((zoneId) => Number.isInteger(zoneId) && zoneId >= 0),
+    ]),
+  ];
+  const methodsByZone = await Promise.all(
+    zoneIds.map(async (zoneId) => {
+      const { data: methods = [] } = await wcApi.get(
+        `${baseUrl}/shipping/zones/${zoneId}/methods`
+      );
+      return methods;
+    })
+  );
+
+  const method = methodsByZone
+    .flat()
+    .find(
+      (item) =>
+        item?.enabled === true &&
+        item?.method_id === "flat_rate" &&
+        item?.settings?.tax_status?.value === "none" &&
+        Number.isInteger(Number(item?.instance_id)) &&
+        Number(item.instance_id) > 0
+    );
+
+  if (!method) {
+    throw new Error(
+      "Configure an enabled WooCommerce Flat rate shipping method with Tax status set to None."
+    );
+  }
+
+  return String(method.instance_id);
+};
+
 export const POST = async (request) => {
   try {
     const payload = await request.json();
@@ -121,6 +161,7 @@ export const POST = async (request) => {
       payment_method === "online" ? `order-${randomUUID()}` : null;
 
     const lineItems = await Promise.all(items.map(fetchProductPricing));
+    const shippingInstanceId = await getNonTaxableFlatRateInstance();
     const customerEmail = String(
       billing.email || shipping.email || payload?.customer_email || ""
     ).trim().toLowerCase();
@@ -169,6 +210,24 @@ export const POST = async (request) => {
         quantity: item.quantity,
         ...(item.variation_id ? { variation_id: item.variation_id } : {}),
       })),
+      shipping_lines: [
+        {
+          method_id: "flat_rate",
+          instance_id: shippingInstanceId,
+          method_title: "Shipping",
+          total: SHIPPING_CHARGE.toFixed(2),
+        },
+      ],
+      fee_lines:
+        payment_method === "cod"
+          ? [
+              {
+                name: "Cash on delivery fee",
+                tax_status: "none",
+                total: COD_CHARGE.toFixed(2),
+              },
+            ]
+          : [],
     };
 
     const { data } = await wcApi.post(`${baseUrl}/orders`, orderData);

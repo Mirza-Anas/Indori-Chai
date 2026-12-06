@@ -19,6 +19,7 @@ import {
 } from "react-icons/lu";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
+import { COD_CHARGE, SHIPPING_CHARGE } from "@/lib/order-charges";
 
 const INDIAN_STATES = [
   "Andhra Pradesh",
@@ -68,17 +69,18 @@ function getItemGrossPrice(item) {
   return Math.round(rawPrice);
 }
 
-function calculateCartTotals(cartItems = []) {
+function calculateCartTotals(cartItems = [], paymentMethod = "online") {
   const subtotal = cartItems.reduce((sum, item) => {
     const price = getItemGrossPrice(item);
     const qty = parseInt(item?.quantity ?? 1, 10);
     return sum + price * qty;
   }, 0);
 
-  const shipping = 0;
-  const total = subtotal + shipping;
+  const shipping = SHIPPING_CHARGE;
+  const codCharge = paymentMethod === "cod" ? COD_CHARGE : 0;
+  const total = subtotal + shipping + codCharge;
 
-  return { subtotal, shipping, total };
+  return { subtotal, shipping, codCharge, total };
 }
 
 function buildAddress(formData, prefix) {
@@ -337,7 +339,7 @@ export default function CheckoutPage() {
   const [billingSameAsShipping, setBillingSameAsShipping] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
-  const { subtotal, shipping, total } = calculateCartTotals(cartItems);
+  const { subtotal, shipping, codCharge, total } = calculateCartTotals(cartItems, paymentMethod);
   const isEmpty = cartItems.length === 0;
   const customer = user?.customer || null;
   const profile = user?.profile || {};
@@ -668,10 +670,14 @@ export default function CheckoutPage() {
                 </div>
                 <div className="flex items-center justify-between text-gray-500">
                   <span>Shipping</span>
-                  <span className={shipping === 0 ? "font-medium text-green-600" : "text-gray-700"}>
-                    {shipping === 0 ? "Free" : formatMoney(shipping)}
-                  </span>
+                  <span className="text-gray-700">{formatMoney(shipping)}</span>
                 </div>
+                {paymentMethod === "cod" && (
+                  <div className="flex items-center justify-between text-gray-500">
+                    <span>Cash on delivery fee</span>
+                    <span className="text-gray-700">{formatMoney(codCharge)}</span>
+                  </div>
+                )}
                 <p className="text-right text-[10px] text-gray-400">(GST included)</p>
 
                 <div className="border-t border-gray-200 pt-4">

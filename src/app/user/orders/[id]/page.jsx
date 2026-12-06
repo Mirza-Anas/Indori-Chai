@@ -162,6 +162,7 @@ export default function OrderDetailsPage() {
 
   const isPaid = Boolean(order.date_paid) || paymentState === "COMPLETED";
   const itemsSubtotal = getItemsSubtotal(order.line_items);
+  const feeLines = Array.isArray(order.fee_lines) ? order.fee_lines : [];
   const transactionId =
     order.transaction_id ||
     payment?.transactionId ||
@@ -337,6 +338,15 @@ export default function OrderDetailsPage() {
                 <span>Shipping</span>
                 <span>{formatCurrency(order.shipping_total)}</span>
               </div>
+              {feeLines.map((fee, index) => (
+                <div
+                  key={fee.id || `${fee.name || "fee"}-${index}`}
+                  className="flex justify-between gap-4 text-gray-500"
+                >
+                  <span>{fee.name || "Additional charge"}</span>
+                  <span>{formatCurrency(fee.total)}</span>
+                </div>
+              ))}
               <div className="flex justify-between gap-4 text-gray-500">
                 <span>Tax</span>
                 <span>{formatCurrency(order.total_tax)}</span>
